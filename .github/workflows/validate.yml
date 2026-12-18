@@ -1,0 +1,25 @@
+name: Validate observability configuration
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+      - name: Check Prometheus configuration and rules
+        run: |
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" --entrypoint /bin/promtool prom/prometheus:v2.51.0 check config /etc/prometheus/prometheus.yml
+          docker run --rm -v "$PWD/prometheus:/etc/prometheus:ro" -w /etc/prometheus --entrypoint /bin/promtool prom/prometheus:v2.51.0 test rules alert_rules.test.yml
+      - name: Check Alertmanager configuration
+        run: docker run --rm -v "$PWD/alertmanager:/etc/alertmanager:ro" --entrypoint /bin/amtool prom/alertmanager:v0.27.0 check-config /etc/alertmanager/alertmanager.yml
+      - name: Check JavaScript syntax
+        run: |
+          node --check app/server.js
+          node --check app/tracing.js

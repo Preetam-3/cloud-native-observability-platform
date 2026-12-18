@@ -40,3 +40,13 @@ groups:
         annotations:
           summary: "High memory usage on demo-app"
           description: "Leak gauge is {{ $value | humanize1024 }}B."
+
+      # Detect loss of the Collector's metrics endpoint.
+      - alert: CollectorScrapeDown
+        expr: up{job="otel-collector"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "OpenTelemetry Collector scrape failed"
+          description: "Prometheus cannot scrape {{ $labels.instance }} for at least 30 seconds."

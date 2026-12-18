@@ -1,0 +1,51 @@
+rule_files:
+  - alert_rules.yml
+evaluation_interval: 10s
+
+tests:
+  - interval: 10s
+    input_series:
+      - series: 'up{job="otel-collector",instance="otel-collector:8889"}'
+        values: '1 0 0 0 0 1 1'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: CollectorScrapeDown
+        exp_alerts: []
+      - eval_time: 40s
+        alertname: CollectorScrapeDown
+        exp_alerts:
+          - exp_labels:
+              job: otel-collector
+              instance: otel-collector:8889
+              severity: critical
+            exp_annotations:
+              summary: OpenTelemetry Collector scrape failed
+              description: Prometheus cannot scrape otel-collector:8889 for at least 30 seconds.
+      - eval_time: 50s
+        alertname: CollectorScrapeDown
+        exp_alerts: []
+  - interval: 10s
+    input_series:
+      - series: 'app_http_requests_total{status_code="200"}'
+        values: '0+95x12'
+      - series: 'app_http_requests_total{status_code="503"}'
+        values: '0+5x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighErrorRate
+        exp_alerts: []
+  - interval: 10s
+    input_series:
+      - series: 'app_http_requests_total{status_code="200"}'
+        values: '0+80x12'
+      - series: 'app_http_requests_total{status_code="503"}'
+        values: '0+20x12'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: HighErrorRate
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: High error rate detected
+              description: Error rate is 20% over the last 2 minutes.
