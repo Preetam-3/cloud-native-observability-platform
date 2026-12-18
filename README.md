@@ -17,9 +17,6 @@
 
 ---
 
-<img src="screenshots/incident-demo.gif" alt="End-to-end incident: alert fires, dashboard degrades, root cause pinpointed, then recovers" width="850"/>
-
-
 ## 📌 Overview
 
 Modern applications don't fail with a simple **"server is down"** message. A production incident shows up as elevated latency, a rising error rate, a memory leak, or a struggling dependency — and finding the *actual* root cause takes more than one dashboard.
@@ -158,11 +155,12 @@ Alert fires (Prometheus) → Dashboard confirms (Grafana) → Pattern found (Lok
 
 | Alert | Condition | Severity |
 |---|---|---|
-| `HighErrorRate` | 5xx rate elevated over a rolling window | warning |
+| `HighErrorRate` | 5xx ratio > 10% over 2m for 30s | critical |
 | `HighLatency` | `histogram_quantile(0.95, ...) > 0.5s` for 30s | warning |
-| `HighMemoryUsage` | Heap/leak growth trending upward | warning |
+| `HighMemoryUsage` | Simulated retained memory > 200 MiB for 1m | warning |
+| `CollectorScrapeDown` | Collector scrape fails for 30s | critical |
 
-Alerts route through Alertmanager and auto-resolve once the underlying condition clears for the configured `for` duration — no manual dismissal needed.
+Alerts route through Alertmanager and resolve after the rule expression clears at an evaluation (notification delivery may be delayed by Alertmanager grouping) — no manual dismissal needed.
 
 ---
 
@@ -186,6 +184,17 @@ docker compose up -d
 docker compose ps        # verify all services are healthy
 docker compose logs -f   # tail logs
 ```
+
+### Validate the Stack
+
+```bash
+python3 scripts/smoke_test.py
+python3 -m unittest discover -s tests -v
+```
+
+The smoke test retries startup checks, including Prometheus scrape health, and exits nonzero if any service remains unhealthy. The unit tests exercise healthy, unavailable, and malformed responses without requiring Docker. CI also validates Compose, Prometheus and Alertmanager configuration and runs Prometheus alert-rule tests.
+
+See [incident runbook](docs/incident-runbook.md) for failure injection and recovery checks.
 
 ### Access the Stack
 
@@ -248,16 +257,21 @@ cloud-native-observability-platform/
 │   └── otel-collector-config.yml
 ├── prometheus/
 │   ├── prometheus.yml
-│   └── rules/
+│   ├── alert_rules.yml
+│   └── alert_rules.test.yml
 ├── loki/
 │   └── loki-config.yml
 ├── tempo/
-│   └── tempo.yml
+│   └── tempo-config.yml
 ├── grafana/
 │   ├── dashboards/
 │   └── provisioning/
 ├── alertmanager/
 │   └── alertmanager.yml
+├── scripts/                      # Stack smoke test
+├── tests/                        # Smoke-test unit tests
+├── docs/                         # Incident runbook
+├── .github/workflows/            # CI validation
 ├── screenshots/                  # incident walkthrough images used in this README
 ├── docker-compose.yml
 └── README.md
@@ -295,8 +309,9 @@ Traces  → Where did it happen?
 - [ ] Sampling strategy for high-traffic services
 - [ ] Log retention policies
 - [ ] Kubernetes deployment via Helm
-- [ ] Synthetic monitoring / health probes
-- [ ] CI/CD pipeline for the stack itself
+- [x] Local stack health smoke test
+- [x] CI configuration validation and regression tests
+- [ ] Automated deployment pipeline
 
 ---
 
