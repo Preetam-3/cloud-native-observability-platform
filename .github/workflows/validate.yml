@@ -23,3 +23,5 @@ jobs:
         run: |
           node --check app/server.js
           node --check app/tracing.js
+      - name: Run smoke-test unit tests
+        run: python3 -m unittest discover -s tests -v
